@@ -74,10 +74,13 @@ def compute_gae(rewards: List[float], values: List[float], dones: List[bool], ga
     return advs, returns
 
 
-def train(epochs: int = 20, episodes_per_epoch: int = 16, lr: float = 3e-4, bptt_len: int = 16):
+def train(epochs: int = 20, episodes_per_epoch: int = 16, lr: float = 3e-4, bptt_len: int = 16, resume: str = ""):
     device = get_device()
     print(f"Training ClashRoyaleAgent on {device}")
     agent = ClashRoyaleAgent().to(device)
+    if resume:
+        agent.load_state_dict(torch.load(resume, map_location=device))
+        print(f"Resumed weights from {resume}")
     print(f"Trainable params: {agent.count_parameters():,}")
     optimizer = torch.optim.Adam(agent.parameters(), lr=lr)
 
@@ -219,5 +222,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--episodes", type=int, default=16)
+    parser.add_argument("--resume", type=str, default="")
     args = parser.parse_args()
-    train(epochs=args.epochs, episodes_per_epoch=args.episodes)
+    train(epochs=args.epochs, episodes_per_epoch=args.episodes, resume=args.resume)
