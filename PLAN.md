@@ -52,3 +52,10 @@ Drawing from **ARENA-LAB** analysis of existing Clash Royale RL projects (`Royal
 | **Gap D: Deck Overfitting** | Training on 1 fixed meta deck and collapsing against unseen cards | Train against **diverse opponent archetypes** (beatdown, fast cycle, buildings, spells) and evaluate on held-out decks |
 | **Gap E: Sim-to-Real / Coverage** | Reporting invalid results on unsupported mechanics | Explicitly document supported cards/mechanics and keep state representation aligned with live screen extraction |
 | **Gap F: Black-Box Decisions** | No explanation for why a card/tile was chosen | Log **top-3 alternative `(card, tile)` actions** and value estimates on the live dashboard |
+
+
+---
+
+## 4. Opponent Clone & Parallel Counterfactual Lookahead
+- **Live Opponent Clone:** Tracks the opponent's revealed **8-card deck**, **4-card cycle**, estimated elixir, and response habits (aggressive vs. defensive, lane preference) to build a live virtual clone of that specific opponent.
+- **Parallel "What-If" Rollouts:** Every `0.5s`, the `1.14M`-param Actor proposes top-K candidate `(card, tile)` moves (plus `Wait`); the fast simulator branches parallel 3–5 second futures (`our move × opponent clone's likely responses`) in ~10–15ms, and the Critic selects the highest-value play.
