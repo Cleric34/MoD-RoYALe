@@ -2,6 +2,8 @@
 
 A **1.23M-parameter** deep learning agent trained **from blank random weights** (no pretrained gameplay models, no external AI APIs) to play Clash Royale autonomously in real time.
 
+- **Web Dashboard Repo:** https://github.com/Cleric34/MoD-RoYALe-Web
+
 ## How This Meets the Challenge
 
 | Requirement | Implementation |
