@@ -56,9 +56,13 @@ def load_card_cnn(ckpt: str = "checkpoints/card_cnn.pt"):
     return m
 
 
-def match_hand_ids(frame: np.ndarray, card_cnn) -> np.ndarray:
+SPELL_KEYWORDS = ("arrows", "fireball", "zap", "log", "rocket", "poison", "freeze", "tornado", "lightning", "earthquake", "snowball")
+CARD_LIST = sorted([f[:-4] for f in os.listdir("assets/cards") if f.endswith(".png")]) if os.path.isdir("assets/cards") else []
+
+
+def match_hand_ids(frame: np.ndarray, card_cnn):
     if card_cnn is None:
-        return np.array([0, 1, 2, 3, 4], dtype=np.int64)
+        return np.array([0, 1, 2, 3, 4], dtype=np.int64), [False, False, False, False]
     crops = []
     for cx, cy in CARD_SLOTS:
         crop = Image.fromarray(frame[cy - 60 : cy + 60, cx - 50 : cx + 50]).resize((32, 40))
@@ -67,7 +71,8 @@ def match_hand_ids(frame: np.ndarray, card_cnn) -> np.ndarray:
     with torch.no_grad():
         preds = card_cnn(torch.stack(crops)).argmax(dim=1).tolist()
     ids = [p % 16 for p in preds] + [0]
-    return np.array(ids, dtype=np.int64)
+    is_spell = [any(k in CARD_LIST[p].lower() for k in SPELL_KEYWORDS) if p < len(CARD_LIST) else False for p in preds]
+    return np.array(ids, dtype=np.int64), is_spell
 
 
 def load_unit_detector(ckpt: str = "checkpoints/unit_detector.pt"):
@@ -102,7 +107,7 @@ def frame_to_obs(frame: np.ndarray, prev_grid: np.ndarray, card_cnn, unit_detect
     grid[7, 15:17, :] = 1.0
     grid[8, 1:15, :] = 1.0
 
-    hand_ids = match_hand_ids(frame, card_cnn)
+    hand_ids, is_spell = match_hand_ids(frame, card_cnn)
     scalars = np.zeros(12, dtype=np.float32)
 
     # Read actual pink/magenta elixir bar on 1260x2800 (y=2650..2750, x=240..1080)
@@ -110,7 +115,7 @@ def frame_to_obs(frame: np.ndarray, prev_grid: np.ndarray, card_cnn, unit_detect
     pink = (bar[:, :, 0] > 150) & (bar[:, :, 2] > 150) & (bar[:, :, 1] < 140)
     col_pink = np.any(pink, axis=0)
     scalars[0] = float(np.mean(col_pink)) if len(col_pink) else 0.5
-    return grid, hand_ids, scalars
+    return grid, hand_ids, scalars, is_spell
 
 
 def tile_to_screen(tx: int, ty: int) -> tuple[int, int]:
@@ -128,7 +133,7 @@ def run_live(checkpoint: str, interval: float = 0.5, emote: bool = False):
 
     adb = ADBController()
     card_cnn = load_card_cnn()
-    unit_detector = load_unit_detector()
+    unit_detector = None  # Use real enemy pixel density instead of synthetic detector
     hx = torch.zeros(1, 1, agent.hidden_size)
     prev_grid = np.zeros((12, ARENA_H, ARENA_W), dtype=np.float32)
     last_emote = 0.0
@@ -136,7 +141,7 @@ def run_live(checkpoint: str, interval: float = 0.5, emote: bool = False):
     while True:
         t0 = time.time()
         frame = adb.grab_frame()
-        grid, hand_ids, scalars = frame_to_obs(frame, prev_grid, card_cnn, unit_detector)
+        grid, hand_ids, scalars, is_spell = frame_to_obs(frame, prev_grid, card_cnn, unit_detector)
         prev_grid = grid.copy()
 
         with torch.no_grad():
@@ -154,7 +159,8 @@ def run_live(checkpoint: str, interval: float = 0.5, emote: bool = False):
             c_idx = int(Categorical(logits=c_log).sample().item())
             if c_idx < 4:
                 t_logits = t_log[0, c_idx].clone()
-                t_logits[15:, :] = -1e9  # Keep troop placements on friendly half
+                if not is_spell[c_idx]:
+                    t_logits[15:, :] = -1e9  # Keep troop placements on friendly half
                 t_idx = int(t_logits.flatten().argmax().item())
                 ty, tx = divmod(t_idx, ARENA_W)
                 cx, cy = CARD_SLOTS[c_idx]
