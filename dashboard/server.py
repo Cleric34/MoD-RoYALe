@@ -42,13 +42,18 @@ def index():
     .stat b { font-size: 20px; color: #22c55e; display: block; }
     .heatmap { display: grid; grid-template-columns: repeat(18, 1fr); gap: 2px; max-width: 360px; margin: auto; }
     .cell { aspect-ratio: 1; border-radius: 2px; }
+    .skip-link { position: absolute; left: -9999px; top: 8px; background: #38bdf8; color: #0f172a; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+    .skip-link:focus { left: 12px; z-index: 100; }
+    *:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
 <body>
-  <main>
+  <a href="#main" class="skip-link">Skip to main content</a>
+  <main id="main">
   <h1>MoD-RoYALe — Live Training &amp; Placement Dashboard</h1>
   <div class="sub">1,143,530 Params (&lt;10M) | Blank Random Weights | Recurrent PPO</div>
-  <div class="stats">
+  <div class="stats" aria-live="polite">
     <div class="stat"><span>Latest Epoch</span><b id="ep">-</b></div>
     <div class="stat"><span>Latest Win Rate</span><b id="wr">-</b></div>
     <div class="stat"><span>Best Win Rate</span><b id="best">-</b></div>
