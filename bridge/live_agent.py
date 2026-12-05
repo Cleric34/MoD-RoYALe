@@ -110,9 +110,9 @@ def frame_to_obs(frame: np.ndarray, prev_grid: np.ndarray, card_cnn, unit_detect
     hand_ids, is_spell = match_hand_ids(frame, card_cnn)
     scalars = np.zeros(12, dtype=np.float32)
 
-    # Read actual pink/magenta elixir bar on 1260x2800 (y=2650..2750, x=240..1080)
-    bar = frame[2650:2750, 240:1080].astype(np.float32)
-    pink = (bar[:, :, 0] > 150) & (bar[:, :, 2] > 150) & (bar[:, :, 1] < 140)
+    # Read actual pink/magenta elixir bar on 1260x2800 (y=2650..2750, x=250..1050)
+    bar = frame[2650:2750, 250:1050].astype(np.float32)
+    pink = (bar[:, :, 0] > 130) & (bar[:, :, 2] > 130) & (bar[:, :, 1] < 150)
     col_pink = np.any(pink, axis=0)
     scalars[0] = float(np.mean(col_pink)) if len(col_pink) else 0.5
     return grid, hand_ids, scalars, is_spell
