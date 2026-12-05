@@ -2,7 +2,7 @@
 
 A **1.23M-parameter** deep learning agent trained **from blank random weights** (no pretrained gameplay models, no external AI APIs) to play Clash Royale autonomously in real time.
 
-- **Live Deployed Dashboard:** https://mod-royale-web.onrender.com/
+- **Live Deployed Dashboard:** https://mod-royale-web.onrender.com/ *(Note: Render free tier may take ~30s to wake up on first load)*
 - **Web Dashboard Repo:** https://github.com/Cleric34/MoD-RoYALe-Web
 
 ## How This Meets the Challenge
