@@ -8,6 +8,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 app = FastAPI(title="MoD-RoYALe Dashboard")
 
 
+@app.get("/health")
+def health():
+    return JSONResponse({"status": "ok"})
+
+
 @app.get("/api/metrics")
 def get_metrics():
     path = "logs/metrics.json"
@@ -23,6 +28,7 @@ def index():
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MoD-RoYALe — Live AI Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -39,6 +45,7 @@ def index():
   </style>
 </head>
 <body>
+  <main>
   <h1>MoD-RoYALe — Live Training &amp; Placement Dashboard</h1>
   <div class="sub">1,143,530 Params (&lt;10M) | Blank Random Weights | Recurrent PPO</div>
   <div class="stats">
@@ -50,13 +57,14 @@ def index():
   <div class="grid">
     <div class="card">
       <h3>Win-Rate Progression (Epoch 1 → Final)</h3>
-      <canvas id="chart"></canvas>
+      <canvas id="chart" aria-label="Win-rate progression chart from Epoch 1 to final"></canvas>
     </div>
     <div class="card">
       <h3>18×32 Arena Placement Heatmap</h3>
-      <div class="heatmap" id="hm"></div>
+      <div class="heatmap" id="hm" role="img" aria-label="18 by 32 arena placement heatmap"></div>
     </div>
   </div>
+  </main>
   <script>
     const ctx = document.getElementById('chart').getContext('2d');
     const chart = new Chart(ctx, {
