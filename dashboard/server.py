@@ -81,16 +81,22 @@ def index():
       }
       const hm = d.heatmap || [];
       const el = document.getElementById('hm');
-      if (hm.length && !el.children.length) {
+      if (hm.length) {
         let maxV = 1;
         hm.forEach(r => r.forEach(v => { if (v > maxV) maxV = v; }));
-        for (let y = hm.length - 1; y >= 0; y--) {
-          for (let x = 0; x < hm[y].length; x++) {
+        if (!el.children.length) {
+          for (let i = 0; i < hm.length * hm[0].length; i++) {
             const c = document.createElement('div');
             c.className = 'cell';
-            const a = Math.min(1, hm[y][x] / maxV);
-            c.style.background = y === 15 || y === 16 ? '#0ea5e9' : `rgba(249, 115, 22, ${0.08 + 0.92 * a})`;
             el.appendChild(c);
+          }
+        }
+        let idx = 0;
+        for (let y = hm.length - 1; y >= 0; y--) {
+          for (let x = 0; x < hm[y].length; x++) {
+            const a = Math.min(1, hm[y][x] / maxV);
+            const isRiver = (y === 15 || y === 16) && a === 0;
+            el.children[idx++].style.background = isRiver ? '#0ea5e9' : `rgba(249, 115, 22, ${0.08 + 0.92 * a})`;
           }
         }
       }

@@ -23,27 +23,30 @@ def get_device() -> torch.device:
 def opponent_policy(sim: ArenaSim, style: str) -> Tuple[int, int, int]:
     """Diverse opponent archetypes to prevent overfitting to a single deck."""
     e = sim.elixir[1]
+    affordable = [i for i in range(4) if e >= CARDS[sim.decks[1][i]].cost]
+    if not affordable:
+        return (-1, 0, 0)
+    pick = int(sim.rng.choice(affordable))
     if style == "beatdown":
         if e >= 8.0:
-            return (int(sim.rng.integers(0, 4)), int(sim.rng.choice([3, 14])), 28)
+            return (pick, int(sim.rng.choice([3, 14])), 28)
         if e >= 5.0 and sim.rng.random() < 0.35:
-            return (int(sim.rng.integers(0, 4)), int(sim.rng.integers(2, 16)), 22)
+            return (pick, int(sim.rng.integers(2, 16)), 22)
     elif style == "rush":
         if e >= 4.0:
-            return (int(sim.rng.integers(0, 4)), int(sim.rng.choice([3, 14])), 18)
+            return (pick, int(sim.rng.choice([3, 14])), 18)
     elif style == "cycle":
         if e >= 2.5:
-            return (int(sim.rng.integers(0, 4)), int(sim.rng.integers(1, 17)), int(sim.rng.integers(18, 26)))
+            return (pick, int(sim.rng.integers(1, 17)), int(sim.rng.integers(18, 26)))
     elif style == "control":
-        # Wait until player units cross the river, then defend center
         player_crossed = any(u.team == 0 and u.y >= 14.0 for u in sim.units)
         if player_crossed and e >= 3.0:
-            return (int(sim.rng.integers(0, 4)), 9, 20)
+            return (pick, 9, 20)
         if e >= 9.0:
-            return (int(sim.rng.integers(0, 4)), int(sim.rng.choice([3, 14])), 26)
+            return (pick, int(sim.rng.choice([3, 14])), 26)
     else:  # balanced
         if e >= 5.0 and sim.rng.random() < 0.4:
-            return (int(sim.rng.integers(0, 4)), int(sim.rng.integers(2, 16)), int(sim.rng.integers(18, 25)))
+            return (pick, int(sim.rng.integers(2, 16)), int(sim.rng.integers(18, 25)))
     return (-1, 0, 0)
 
 
@@ -100,7 +103,7 @@ def train(epochs: int = 20, episodes_per_epoch: int = 16, lr: float = 3e-4, bptt
         buf_lp, buf_val, buf_rew, buf_done = [], [], [], []
 
         for ep in range(episodes_per_epoch):
-            sim = ArenaSim(dt=0.5, max_time=120.0)
+            sim = ArenaSim(dt=0.5, max_time=180.0)
             style = styles[ep % len(styles)]
             grid, hand_ids, scalars = sim.reset()
             hx = torch.zeros(1, 1, agent.hidden_size, device=device)
@@ -213,8 +216,9 @@ def train(epochs: int = 20, episodes_per_epoch: int = 16, lr: float = 3e-4, bptt
         print(f"Epoch {epoch:02d}/{epochs} | WinRate: {win_rate:.2f} | AvgDmg: {avg_dmg:.0f} | AvgReward: {avg_r:.2f}")
 
         history.append({"epoch": epoch, "win_rate": win_rate, "avg_damage": avg_dmg, "avg_reward": avg_r})
-        with open("logs/metrics.json", "w") as f:
+        with open("logs/metrics.json.tmp", "w") as f:
             json.dump({"history": history, "heatmap": heatmap.tolist()}, f)
+        os.replace("logs/metrics.json.tmp", "logs/metrics.json")
         torch.save(agent.state_dict(), f"checkpoints/agent_epoch_{epoch}.pt")
 
 

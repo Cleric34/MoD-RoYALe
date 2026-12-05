@@ -11,6 +11,8 @@ from torch.distributions import Categorical
 from PIL import Image
 
 from model.agent import ClashRoyaleAgent
+from model.card_cnn import CardClassifierCNN
+from model.unit_detector import UnitDetectorCNN
 from sim.arena import ARENA_W, ARENA_H
 from sim.cards import CARDS
 
@@ -45,33 +47,39 @@ class ADBController:
         return np.array(img, dtype=np.uint8)
 
 
-def load_card_templates(folder: str = "assets/cards"):
-    templates = {}
-    if not os.path.isdir(folder):
-        return templates
-    for fn in os.listdir(folder):
-        if fn.endswith(".png"):
-            name = fn[:-4]
-            if name in CARDS:
-                img = Image.open(os.path.join(folder, fn)).convert("RGB").resize((32, 40))
-                templates[name] = np.array(img, dtype=np.float32) / 255.0
-    return templates
+def load_card_cnn(ckpt: str = "checkpoints/card_cnn.pt"):
+    if not os.path.exists(ckpt):
+        return None
+    m = CardClassifierCNN(num_classes=128)
+    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    m.eval()
+    return m
 
 
-def match_hand_ids(frame: np.ndarray, templates: dict) -> np.ndarray:
-    if not templates:
+def match_hand_ids(frame: np.ndarray, card_cnn) -> np.ndarray:
+    if card_cnn is None:
         return np.array([0, 1, 2, 3, 4], dtype=np.int64)
-    ids = []
+    crops = []
     for cx, cy in CARD_SLOTS:
         crop = Image.fromarray(frame[cy - 60 : cy + 60, cx - 50 : cx + 50]).resize((32, 40))
         arr = np.array(crop, dtype=np.float32) / 255.0
-        best_name = min(templates, key=lambda k: float(np.mean((arr - templates[k]) ** 2)))
-        ids.append(CARDS[best_name].id)
-    ids.append(0)  # next card placeholder
+        crops.append(torch.from_numpy(arr).permute(2, 0, 1))
+    with torch.no_grad():
+        preds = card_cnn(torch.stack(crops)).argmax(dim=1).tolist()
+    ids = [p % 16 for p in preds] + [0]
     return np.array(ids, dtype=np.int64)
 
 
-def frame_to_obs(frame: np.ndarray, prev_grid: np.ndarray, templates: dict):
+def load_unit_detector(ckpt: str = "checkpoints/unit_detector.pt"):
+    if not os.path.exists(ckpt):
+        return None
+    m = UnitDetectorCNN()
+    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    m.eval()
+    return m
+
+
+def frame_to_obs(frame: np.ndarray, prev_grid: np.ndarray, card_cnn, unit_detector=None):
     """Convert raw phone frame into (grid [12, 32, 18], hand_ids [5], scalars [12])."""
     l, t, r, b = ARENA_BOX
     crop = Image.fromarray(frame[t:b, l:r]).resize((ARENA_W, ARENA_H))
@@ -81,12 +89,20 @@ def frame_to_obs(frame: np.ndarray, prev_grid: np.ndarray, templates: dict):
     # Red-ish = enemy, Blue-ish = ally
     grid[0] = np.clip(arr[:, :, 2] - arr[:, :, 0], 0.0, 1.0)
     grid[1] = np.clip(arr[:, :, 0] - arr[:, :, 2], 0.0, 1.0)
+    # Unit roles via UnitDetectorCNN if available, else footprint density
+    if unit_detector is not None:
+        det_crop = Image.fromarray(frame[t:b, l:r]).resize((36, 64))
+        det_t = torch.from_numpy(np.array(det_crop, dtype=np.float32) / 255.0).permute(2, 0, 1).unsqueeze(0)
+        with torch.no_grad():
+            grid[4] = unit_detector(det_t).argmax(dim=1).squeeze(0).numpy().astype(np.float32) / 6.0
+    else:
+        grid[4] = np.clip(grid[1] * 2.0, 0.0, 1.0)
     grid[5] = grid[0] - prev_grid[0]
     grid[6] = grid[1] - prev_grid[1]
     grid[7, 15:17, :] = 1.0
     grid[8, 1:15, :] = 1.0
 
-    hand_ids = match_hand_ids(frame, templates)
+    hand_ids = match_hand_ids(frame, card_cnn)
     scalars = np.zeros(12, dtype=np.float32)
 
     # Read actual pink/magenta elixir bar on 1260x2800 (y=2650..2750, x=240..1080)
@@ -111,7 +127,8 @@ def run_live(checkpoint: str, interval: float = 0.5, emote: bool = False):
     print(f"Loaded {checkpoint} | Running live every {interval}s (Ctrl+C to stop)")
 
     adb = ADBController()
-    templates = load_card_templates()
+    card_cnn = load_card_cnn()
+    unit_detector = load_unit_detector()
     hx = torch.zeros(1, 1, agent.hidden_size)
     prev_grid = np.zeros((12, ARENA_H, ARENA_W), dtype=np.float32)
     last_emote = 0.0
@@ -119,7 +136,7 @@ def run_live(checkpoint: str, interval: float = 0.5, emote: bool = False):
     while True:
         t0 = time.time()
         frame = adb.grab_frame()
-        grid, hand_ids, scalars = frame_to_obs(frame, prev_grid, templates)
+        grid, hand_ids, scalars = frame_to_obs(frame, prev_grid, card_cnn, unit_detector)
         prev_grid = grid.copy()
 
         with torch.no_grad():

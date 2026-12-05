@@ -140,9 +140,14 @@ class ArenaSim:
 
         winner = None
         if done:
-            hp0 = sum(u.hp for u in self.units if u.is_tower and u.team == 0)
-            hp1 = sum(u.hp for u in self.units if u.is_tower and u.team == 1)
-            winner = 0 if hp0 > hp1 else (1 if hp1 > hp0 else -1)
+            if not king0 and king1:
+                winner = 1
+            elif not king1 and king0:
+                winner = 0
+            else:
+                hp0 = sum(u.hp for u in self.units if u.is_tower and u.team == 0)
+                hp1 = sum(u.hp for u in self.units if u.is_tower and u.team == 1)
+                winner = 0 if hp0 > hp1 else (1 if hp1 > hp0 else -1)
 
         obs = self.get_obs(0)
         return obs, done, {"winner": winner, "damage_dealt": self.damage_dealt[0]}
