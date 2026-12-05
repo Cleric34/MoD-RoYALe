@@ -1,28 +1,21 @@
 # MoD-RoYALe
 
-A **1.14M-parameter** deep learning agent trained **from blank random weights** (no pretrained models, no external AI APIs) to play Clash Royale autonomously in real time.
+A **1.23M-parameter** deep learning agent trained **from blank random weights** (no pretrained gameplay models, no external AI APIs) to play Clash Royale autonomously in real time.
 
-## Why MoD-RoYALe?
-Hard-coded `if-else` bots break against unexpected decks, and cloud LLMs are too slow for real-time strategy. MoD-RoYALe combines exact game rules (`0` trainable params) with a compact neural network that learns **elixir patience**, **counter-timing**, and **tile placement** from scratch.
+## How This Meets the Challenge
 
-### Key Features
-- **Explicit `Wait` Action:** Learns when to hold elixir instead of spamming cards at the bridge.
-- **8-Card Opponent Tracker:** Tracks revealed enemy cards and their 4-card cycle in real time.
-- **Top-K Short-Horizon Lookahead:** Evaluates candidate `(card, tile)` plays a few seconds ahead in our simulator before committing.
-- **Deck-Agnostic Training:** Practices against rush, beatdown, building, and spell archetypes to avoid overfitting to one deck.
-- **Live USB Play & Dashboard:** Connects to a real Android phone via `scrcpy` + `adb` while streaming a live `18×32` placement heatmap and win-rate progression.
+| Requirement | Implementation |
+|---|---|
+| `<10M` parameters | `1,144,346` (`ClashRoyaleAgent`) + `31,904` (`CardClassifierCNN`) + `56,775` (`UnitDetectorCNN`) = **`1,233,025` total** |
+| Blank random weights | Orthogonal initialization (`gain=1.0`) in `model/agent.py`, `model/card_cnn.py`, `model/unit_detector.py` |
+| No external AI APIs | 100% local PyTorch inference (`SECURITY.md`) |
+| Real-time play | `bridge/live_agent.py` via `adb` + `scrcpy` (`0.5s` decision interval) |
+| Live dashboard | `dashboard/server.py` (`/health`, `/api/metrics`, Win-Rate curve, `18×32` Placement Heatmap) |
 
----
-
-## Architecture (`1,143,530` Parameters)
-- **Inputs:** `12 × 32 × 18` arena grid (troops, towers, unit roles, motion/frame-diff, legal mask) + learned card embeddings (4 hand slots + next card) + scalar state (elixir, timer, tower HP).
-- **Backbone:** `Spatial CNN + Card/Scalar MLP → GRU (256)` temporal memory.
-- **Heads:**
-  - `card_head` (`5`): Card 1–4 or `Wait`
-  - `tile_head` (`4 × 32 × 18` FCN): Card-conditioned placement heatmap with per-card legal masking
-  - `value_head` (`1`): State-value estimate for Recurrent PPO
-
----
+## Measured Results (`ArenaSim`, `dt = 0.5s`)
+- **Initial 100-Epoch Run:** `25.0%` (Epoch 1) → `93.75%` (Peak, Epoch 42)
+- **Resumed 50-Epoch Run (`mps`):** `81.25%`–`93.75%` (Peak: `100.0%` at Epoch 35 & 48, `AvgDmg: 10,410`, `AvgReward: +3.31`)
+- **`CardClassifierCNN`:** `99.2%` accuracy on 120 Clash Royale card icons (`loss: 0.1323`)
 
 ## Quickstart
 
@@ -32,21 +25,30 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Verify the `<10M` parameter budget and forward pass:
-```bash
-python3 -m model.agent
-```
+1. **Run Tests:**
+   ```bash
+   python3 -m unittest discover tests
+   ```
+2. **Train from Blank Weights:**
+   ```bash
+   python3 -m train.train_ppo --epochs 50 --episodes 16
+   ```
+3. **Launch Live Dashboard:**
+   ```bash
+   uvicorn dashboard.server:app --host 127.0.0.1 --port 8000
+   ```
+4. **Run Live Phone Agent:**
+   ```bash
+   python3 -m bridge.live_agent --checkpoint checkpoints/agent_epoch_50.pt
+   ```
 
-Check your Android USB connection (`adb` + `scrcpy`):
-```bash
-python3 -m bridge.test_adb
-```
-
----
-
-## Project Structure
-- `model/agent.py` — `1.14M`-parameter Recurrent Actor-Critic network
-- `bridge/test_adb.py` — USB/ADB device connection check
-- `PLAN.md` — Full architecture, M4 training strategy, and research-gap updates
-- `PPT_CONTENT.md` — Phase 1 Review presentation
-- `docs/TRAINING_GUIDE.md` — Step-by-step training walkthrough
+## Repository Structure
+- `model/agent.py` — `1.14M`-param Recurrent Actor-Critic (`Spatial CNN + Card/Scalar MLP → GRU(256) → Card-Conditioned FCN`)
+- `model/card_cnn.py` — `31.9K`-param 120-card icon classifier
+- `model/unit_detector.py` — `56.8K`-param spatial unit-role detector
+- `sim/arena.py` & `sim/cards.py` — Fast headless `18×32` Clash Royale simulator
+- `train/train_ppo.py` — Recurrent PPO + GAE + Truncated BPTT training loop
+- `dashboard/server.py` — Accessible FastAPI dashboard (`/health`, Win-Rate curve, `18×32` heatmap)
+- `bridge/live_agent.py` — USB/ADB live phone bridge
+- `tests/test_smoke.py` — Automated parameter budget, forward-pass, and simulator tests
+- `docs/PLAN.md` & `docs/ARCHITECTURE_FLOW.md` — Architecture & workflow documentation
