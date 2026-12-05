@@ -10,7 +10,7 @@ app = FastAPI(title="MoD-RoYALe Dashboard")
 
 @app.get("/health")
 def health():
-    return JSONResponse({"status": "ok"})
+    return {"status": "ok"}
 
 
 @app.get("/api/metrics")
@@ -57,7 +57,7 @@ def index():
   <div class="grid">
     <div class="card">
       <h3>Win-Rate Progression (Epoch 1 → Final)</h3>
-      <canvas id="chart" aria-label="Win-rate progression chart from Epoch 1 to final"></canvas>
+      <canvas id="chart" aria-label="Win-rate progression chart across epochs"></canvas>
     </div>
     <div class="card">
       <h3>18×32 Arena Placement Heatmap</h3>

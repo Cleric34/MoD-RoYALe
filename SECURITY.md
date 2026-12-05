@@ -1,5 +1,5 @@
 # Security Policy
 
-- **Local-Only Inference:** All neural network inference and training run locally on-device. No external AI APIs or cloud LLM calls are made.
-- **No Secrets:** No API keys or credentials are required or stored in this repository.
-- **Safe Subprocess Calls:** `adb` / `scrcpy` calls use list-based `subprocess` invocations without shell interpolation.
+- **Local-Only Inference:** All models (`ClashRoyaleAgent`, `CardClassifierCNN`, `UnitDetectorCNN`) run locally. Zero network calls to external AI APIs.
+- **Safe Weight Loading:** Checkpoints are loaded with `weights_only=True`.
+- **No Hardcoded Secrets:** Device connections use local `adb` / `scrcpy` subprocesses with list-based arguments.
