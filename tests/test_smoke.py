@@ -36,6 +36,18 @@ class TestMoDRoYALe(unittest.TestCase):
         self.assertFalse(done)
         self.assertIn("damage_dealt", info)
 
+    def test_sim_determinism(self):
+        g1, _, _ = ArenaSim(seed=42).reset()
+        g2, _, _ = ArenaSim(seed=42).reset()
+        self.assertTrue((g1 == g2).all())
+
+    def test_elixir_bounds(self):
+        sim = ArenaSim(dt=0.5, max_time=180.0, seed=7)
+        for _ in range(40):
+            sim.step((-1, 0, 0), (-1, 0, 0))
+            self.assertGreaterEqual(sim.elixir[0], 0.0)
+            self.assertLessEqual(sim.elixir[0], 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()

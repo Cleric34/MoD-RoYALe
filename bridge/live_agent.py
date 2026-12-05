@@ -51,7 +51,7 @@ def load_card_cnn(ckpt: str = "checkpoints/card_cnn.pt"):
     if not os.path.exists(ckpt):
         return None
     m = CardClassifierCNN(num_classes=128)
-    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    m.load_state_dict(torch.load(ckpt, map_location="cpu", weights_only=True))
     m.eval()
     return m
 
@@ -70,8 +70,14 @@ def match_hand_ids(frame: np.ndarray, card_cnn):
         crops.append(torch.from_numpy(arr).permute(2, 0, 1))
     with torch.no_grad():
         preds = card_cnn(torch.stack(crops)).argmax(dim=1).tolist()
-    ids = [p % 16 for p in preds] + [0]
-    is_spell = [any(k in CARD_LIST[p].lower() for k in SPELL_KEYWORDS) if p < len(CARD_LIST) else False for p in preds]
+    ids = []
+    is_spell = []
+    for p in preds:
+        name = CARD_LIST[p].lower() if p < len(CARD_LIST) else ""
+        matched_id = next((c.id for k, c in CARDS.items() if k.lower() in name), p % 8)
+        ids.append(matched_id)
+        is_spell.append(any(k in name for k in SPELL_KEYWORDS))
+    ids.append(0)
     return np.array(ids, dtype=np.int64), is_spell
 
 
@@ -79,7 +85,7 @@ def load_unit_detector(ckpt: str = "checkpoints/unit_detector.pt"):
     if not os.path.exists(ckpt):
         return None
     m = UnitDetectorCNN()
-    m.load_state_dict(torch.load(ckpt, map_location="cpu"))
+    m.load_state_dict(torch.load(ckpt, map_location="cpu", weights_only=True))
     m.eval()
     return m
 
@@ -133,7 +139,7 @@ def run_live(checkpoint: str, interval: float = 0.5, emote: bool = False):
 
     adb = ADBController()
     card_cnn = load_card_cnn()
-    unit_detector = None  # Use real enemy pixel density instead of synthetic detector
+    unit_detector = load_unit_detector()
     hx = torch.zeros(1, 1, agent.hidden_size)
     prev_grid = np.zeros((12, ARENA_H, ARENA_W), dtype=np.float32)
     last_emote = 0.0

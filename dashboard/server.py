@@ -44,6 +44,7 @@ def index():
     .cell { aspect-ratio: 1; border-radius: 2px; }
     .skip-link { position: absolute; left: -9999px; top: 8px; background: #38bdf8; color: #0f172a; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
     .skip-link:focus { left: 12px; z-index: 100; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
     *:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
@@ -61,11 +62,13 @@ def index():
   </div>
   <div class="grid">
     <div class="card">
-      <h3>Win-Rate Progression (Epoch 1 → Final)</h3>
-      <canvas id="chart" aria-label="Win-rate progression chart across epochs"></canvas>
+      <h2>Win-Rate Progression (Epoch 1 → Final)</h2>
+      <canvas id="chart" role="img" aria-label="Win-rate progression chart across epochs" aria-describedby="chart-summary"></canvas>
+      <p id="chart-summary" class="sr-only" aria-live="polite"></p>
+      <noscript><p>Enable JavaScript to view the live chart, or query /api/metrics directly.</p></noscript>
     </div>
     <div class="card">
-      <h3>18×32 Arena Placement Heatmap</h3>
+      <h2>18×32 Arena Placement Heatmap</h2>
       <div class="heatmap" id="hm" role="img" aria-label="18 by 32 arena placement heatmap"></div>
     </div>
   </div>

@@ -82,7 +82,7 @@ def train(epochs: int = 20, episodes_per_epoch: int = 16, lr: float = 3e-4, bptt
     print(f"Training ClashRoyaleAgent on {device}")
     agent = ClashRoyaleAgent().to(device)
     if resume:
-        agent.load_state_dict(torch.load(resume, map_location=device))
+        agent.load_state_dict(torch.load(resume, map_location=device, weights_only=True))
         print(f"Resumed weights from {resume}")
     print(f"Trainable params: {agent.count_parameters():,}")
     optimizer = torch.optim.Adam(agent.parameters(), lr=lr)
